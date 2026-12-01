@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#153a46">
+  <title>Agendamento de Consultas</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-content">
+      <a class="brand" href="/" aria-label="Página inicial">
+        <span class="brand-icon" aria-hidden="true">+</span>
+        <span>Clínica Horizonte</span>
+      </a>
+      <nav aria-label="Navegação principal">
+        <button class="nav-button active" type="button" data-view="booking">Agendar consulta</button>
+        <button class="nav-button" type="button" data-view="appointments">Meus agendamentos</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page-content">
+    <section class="intro">
+      <p class="eyebrow">CUIDADO COM VOCÊ</p>
+      <h1>Agende sua consulta</h1>
+      <p>Escolha uma especialidade, encontre um horário e confirme seu agendamento.</p>
+    </section>
+
+    <section id="booking-view" class="panel">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">NOVO AGENDAMENTO</p>
+          <h2>Dados da consulta</h2>
+        </div>
+        <span class="step-badge">1 — 2</span>
+      </div>
+      <div id="booking-message" class="message" role="status" aria-live="polite" hidden></div>
+
+      <form id="booking-form">
+        <fieldset>
+          <legend>Seus dados</legend>
+          <div class="form-grid">
+            <label class="field field-wide">
+              <span>Nome completo</span>
+              <input name="patientName" type="text" minlength="2" maxlength="150" autocomplete="name" required>
+            </label>
+            <label class="field">
+              <span>CPF</span>
+              <input name="patientCpf" type="text" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" required>
+            </label>
+            <label class="field">
+              <span>Telefone</span>
+              <input name="patientPhone" type="tel" minlength="8" maxlength="30" autocomplete="tel" placeholder="(00) 00000-0000" required>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Escolha a consulta</legend>
+          <div class="form-grid">
+            <label class="field">
+              <span>Especialidade</span>
+              <select id="specialty" required>
+                <option value="">Selecione</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Médico(a)</span>
+              <select id="doctor" required disabled>
+                <option value="">Selecione primeiro uma especialidade</option>
+              </select>
+            </label>
+            <label class="field field-wide">
+              <span>Data</span>
+              <input id="appointment-date" type="date" required disabled>
+            </label>
+          </div>
+          <div class="slots-heading">
+            <span class="field-label">Horários disponíveis</span>
+            <span id="slots-hint" class="muted">Escolha médico e data para ver os horários.</span>
+          </div>
+          <div id="time-slots" class="time-slots" aria-label="Horários disponíveis"></div>
+        </fieldset>
+
+        <button id="submit-booking" class="primary-button" type="submit" disabled>Confirmar agendamento</button>
+      </form>
+    </section>
+
+    <section id="appointments-view" class="panel" hidden>
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">ÁREA DO PACIENTE</p>
+          <h2>Meus agendamentos</h2>
+        </div>
+      </div>
+      <p class="muted lookup-hint">Informe o CPF usado no agendamento para consultar ou cancelar suas consultas.</p>
+      <form id="lookup-form" class="lookup-form">
+        <label class="field">
+          <span>CPF</span>
+          <input id="lookup-cpf" type="text" inputmode="numeric" placeholder="000.000.000-00" required>
+        </label>
+        <button class="primary-button" type="submit">Buscar</button>
+      </form>
+      <div id="lookup-message" class="message" role="status" aria-live="polite" hidden></div>
+      <div id="appointment-list" class="appointment-list"></div>
+    </section>
+  </main>
+
+  <footer>
+    <p>Clínica Horizonte <span aria-hidden="true">·</span> Sistema demonstrativo de agendamento</p>
+  </footer>
+</body>
+</html>

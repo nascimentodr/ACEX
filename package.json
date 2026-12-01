@@ -1,0 +1,20 @@
+{
+  "name": "agendamento-das-simples",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Sistema simples de agendamento com HTML, CSS, JavaScript, Express e PostgreSQL",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.5.0",
+    "express": "^4.21.1",
+    "pg": "^8.13.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.7"
+  }
+}
