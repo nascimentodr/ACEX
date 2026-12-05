@@ -30,13 +30,18 @@ function regenerateSession(session) {
   });
 }
 
+
+//*********************
 export function createAuthController(userModel) {
   return {
     csrfToken(req, res) {
+      //??= atribui se ainda não existir token na sessão
       req.session.csrfToken ??= crypto.randomBytes(32).toString('hex');
       res.set('Cache-Control', 'no-store');
-      res.json({ csrfToken: req.session.csrfToken });
+      res.json({ csrfToken: req.session.csrfToken });  //devolve o token ao front
     },
+
+
 
     async register(req, res, next) {
       const { fullName, patientCpf, phone, password } = req.body ?? {};

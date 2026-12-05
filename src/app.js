@@ -52,21 +52,25 @@ export function createApp({
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '20kb' }));
-  app.use(session({
+
+
+  // Configuração da sessão
+  app.use(session({   
     name: 'agendamento.sid',
     secret: sessionSecret,
-    store: sessionStore ?? new PgSessionStore({
+    store: sessionStore ?? new PgSessionStore({   //store guarda as sessões no PostgreSQL
       pool: database,
       tableName: 'user_sessions',
       createTableIfMissing: true,
     }),
+
     resave: false,
     saveUninitialized: false,
     cookie: {
-      httpOnly: true,
+      httpOnly: true,         //httpOnly impede o JavaScript do navegador de ler o cookie. enviado via requisições http
       secure: nodeEnvironment === 'production',
       sameSite: 'lax',
-      maxAge: 4 * 60 * 60 * 1000,
+      maxAge: 4 * 60 * 60 * 1000,     //maxAge expira a sessão em 4 horas.
       path: '/',
     },
   }));

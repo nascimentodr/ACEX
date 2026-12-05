@@ -2,6 +2,8 @@ const timeSlots = ['09:00', '10:00', '11:00', '12:00', '14:00', '15:00', '16:00'
 
 export function createCatalogModel(pool) {
   return {
+
+    // solicita/recebe as especialidades do banco
     async findSpecialties() {
       const result = await pool.query(
         'SELECT id, name FROM specialties ORDER BY name'
@@ -9,7 +11,10 @@ export function createCatalogModel(pool) {
       return result.rows;
     },
 
+
+    
     async findDoctorsBySpecialty(specialtyId) {
+      // busca no banco e retorna os dados dos médicos por especialidade
       const result = await pool.query(
         `SELECT id, name
          FROM doctors
@@ -20,6 +25,7 @@ export function createCatalogModel(pool) {
       return result.rows;
     },
 
+    //busca datas e  horários disponíveis no banco
     async findAvailableTimes(doctorId, date) {
       const result = await pool.query(
         `SELECT to_char(appointment_time, 'HH24:MI') AS time

@@ -9,8 +9,11 @@ function isValidDate(value) {
 
 export function createCatalogController(catalogModel) {
   return {
+
+
     async specialties(req, res, next) {
       try {
+        //solicita as especialidades ao model
         res.json(await catalogModel.findSpecialties());
       } catch (error) {
         next(error);
@@ -18,12 +21,14 @@ export function createCatalogController(catalogModel) {
     },
 
     async doctors(req, res, next) {
+      //
       const specialtyId = Number(req.query.specialtyId);
       if (!Number.isInteger(specialtyId) || specialtyId < 1) {
         return res.status(400).json({ error: 'Selecione uma especialidade valida.' });
       }
 
       try {
+        //pede os dados dos médicos para o model
         res.json(await catalogModel.findDoctorsBySpecialty(specialtyId));
       } catch (error) {
         next(error);

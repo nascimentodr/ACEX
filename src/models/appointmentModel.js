@@ -6,7 +6,7 @@ export function createAppointmentModel(pool) {
            (user_id, doctor_id, patient_name, patient_cpf, patient_phone,
             appointment_date, appointment_time)
          VALUES ($1, $2, $3, $4, $5, $6, $7)
-         RETURNING id, appointment_date AS date,
+         RETURNING id, to_char(appointment_date, 'YYYY-MM-DD') AS date,
                    to_char(appointment_time, 'HH24:MI') AS time,
                    status`,
         [user.id, doctorId, user.fullName, user.cpf, user.phone, date, time]
@@ -17,7 +17,7 @@ export function createAppointmentModel(pool) {
     async findByUserId(userId) {
       const result = await pool.query(
         `SELECT a.id,
-                a.appointment_date AS date,
+                to_char(a.appointment_date, 'YYYY-MM-DD') AS date,
                 to_char(a.appointment_time, 'HH24:MI') AS time,
                 a.status,
                 d.name AS "doctorName",
@@ -38,7 +38,7 @@ export function createAppointmentModel(pool) {
                 COALESCE(account.full_name, a.patient_name) AS "patientName",
                 COALESCE(account.cpf, a.patient_cpf) AS "patientCpf",
                 COALESCE(account.phone, a.patient_phone) AS "patientPhone",
-                a.appointment_date AS date,
+                to_char(a.appointment_date, 'YYYY-MM-DD') AS date,
                 to_char(a.appointment_time, 'HH24:MI') AS time,
                 a.status,
                 d.name AS "doctorName",

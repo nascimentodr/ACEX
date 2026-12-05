@@ -71,10 +71,7 @@ async function apiRequest(url, options = {}) {
   return data;
 }
 
-async function refreshCsrfToken() {
-  const result = await apiRequest('/api/auth/csrf');
-  csrfToken = result.csrfToken;
-}
+
 
 function setAuthMode(mode) {
   const isLogin = mode === 'login';
@@ -354,6 +351,8 @@ loginForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   clearMessage(authMessage);
   const formData = new FormData(loginForm);
+
+  
   try {
     const result = await apiRequest('/api/auth/login', {
       method: 'POST',
@@ -415,13 +414,25 @@ dateInput.min = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
   .toISOString()
   .slice(0, 10);
 
+
+
+//solicitação GET e guarda o token na variável csrfToken
+  async function refreshCsrfToken() {
+  const result = await apiRequest('/api/auth/csrf');
+  csrfToken = result.csrfToken;
+}
+
+
+// /api/auth/me vai checar se já está logado
 async function initialize() {
   try {
-    await refreshCsrfToken();
-    const result = await apiRequest('/api/auth/me');
+    await refreshCsrfToken();     // pede o token
+    const result = await apiRequest('/api/auth/me');  // "verifica se já está logado?
     await enterAccount(result.user);
+
   } catch (error) {
-    setCurrentUser(null);
+    setCurrentUser(null);     // 401 → mostra o login
+
     if (error.status !== 401) {
       showMessage(authMessage, error.message, 'error');
     }
