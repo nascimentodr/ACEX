@@ -15,10 +15,15 @@
         <span class="brand-icon" aria-hidden="true">+</span>
         <span>Clínica Horizonte</span>
       </a>
-      <nav aria-label="Navegação principal">
+      <nav id="app-navigation" aria-label="Navegação principal" hidden>
         <button class="nav-button active" type="button" data-view="booking">Agendar consulta</button>
         <button class="nav-button" type="button" data-view="appointments">Meus agendamentos</button>
+        <button id="admin-navigation" class="nav-button" type="button" data-view="admin" hidden>Administrar</button>
       </nav>
+      <div id="account-bar" class="account-bar" hidden>
+        <span id="account-name"></span>
+        <button id="logout-button" class="text-button" type="button">Sair</button>
+      </div>
     </div>
   </header>
 
@@ -29,7 +34,51 @@
       <p>Escolha uma especialidade, encontre um horário e confirme seu agendamento.</p>
     </section>
 
-    <section id="booking-view" class="panel">
+    <section id="auth-view" class="panel">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">ACESSO SEGURO</p>
+          <h2 id="auth-title">Entre na sua conta</h2>
+        </div>
+      </div>
+      <div id="auth-message" class="message" role="status" aria-live="polite" hidden></div>
+      <div class="auth-switch">
+        <button class="nav-button active" type="button" data-auth-mode="login">Entrar</button>
+        <button class="nav-button" type="button" data-auth-mode="register">Criar conta</button>
+      </div>
+      <form id="login-form" class="auth-form">
+        <label class="field">
+          <span>CPF</span>
+          <input name="patientCpf" type="text" inputmode="numeric" autocomplete="username" maxlength="14" placeholder="000.000.000-00" required>
+        </label>
+        <label class="field">
+          <span>Senha</span>
+          <input name="password" type="password" autocomplete="current-password" minlength="10" maxlength="72" required>
+        </label>
+        <button class="primary-button" type="submit">Entrar</button>
+      </form>
+      <form id="register-form" class="auth-form" hidden>
+        <label class="field">
+          <span>Nome completo</span>
+          <input name="fullName" type="text" minlength="2" maxlength="150" autocomplete="name" required>
+        </label>
+        <label class="field">
+          <span>CPF</span>
+          <input name="patientCpf" type="text" inputmode="numeric" autocomplete="username" maxlength="14" placeholder="000.000.000-00" required>
+        </label>
+        <label class="field">
+          <span>Telefone</span>
+          <input name="phone" type="tel" minlength="8" maxlength="30" autocomplete="tel" placeholder="(00) 00000-0000" required>
+        </label>
+        <label class="field">
+          <span>Senha (mínimo 10 caracteres)</span>
+          <input name="password" type="password" autocomplete="new-password" minlength="10" maxlength="72" required>
+        </label>
+        <button class="primary-button" type="submit">Criar conta</button>
+      </form>
+    </section>
+
+    <section id="booking-view" class="panel" hidden>
       <div class="panel-heading">
         <div>
           <p class="eyebrow">NOVO AGENDAMENTO</p>
@@ -40,23 +89,7 @@
       <div id="booking-message" class="message" role="status" aria-live="polite" hidden></div>
 
       <form id="booking-form">
-        <fieldset>
-          <legend>Seus dados</legend>
-          <div class="form-grid">
-            <label class="field field-wide">
-              <span>Nome completo</span>
-              <input name="patientName" type="text" minlength="2" maxlength="150" autocomplete="name" required>
-            </label>
-            <label class="field">
-              <span>CPF</span>
-              <input name="patientCpf" type="text" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" required>
-            </label>
-            <label class="field">
-              <span>Telefone</span>
-              <input name="patientPhone" type="tel" minlength="8" maxlength="30" autocomplete="tel" placeholder="(00) 00000-0000" required>
-            </label>
-          </div>
-        </fieldset>
+        <div id="booking-user-details" class="user-summary"></div>
 
         <fieldset>
           <legend>Escolha a consulta</legend>
@@ -96,16 +129,20 @@
           <h2>Meus agendamentos</h2>
         </div>
       </div>
-      <p class="muted lookup-hint">Informe o CPF usado no agendamento para consultar ou cancelar suas consultas.</p>
-      <form id="lookup-form" class="lookup-form">
-        <label class="field">
-          <span>CPF</span>
-          <input id="lookup-cpf" type="text" inputmode="numeric" placeholder="000.000.000-00" required>
-        </label>
-        <button class="primary-button" type="submit">Buscar</button>
-      </form>
       <div id="lookup-message" class="message" role="status" aria-live="polite" hidden></div>
       <div id="appointment-list" class="appointment-list"></div>
+    </section>
+
+    <section id="admin-view" class="panel" hidden>
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">ADMINISTRAÇÃO</p>
+          <h2>Todos os agendamentos</h2>
+        </div>
+        <button id="refresh-admin" class="text-button" type="button">Atualizar</button>
+      </div>
+      <div id="admin-message" class="message" role="status" aria-live="polite" hidden></div>
+      <div id="admin-appointment-list" class="appointment-list"></div>
     </section>
   </main>
 

@@ -1,18 +1,35 @@
+const authView = document.querySelector('#auth-view');
+const authMessage = document.querySelector('#auth-message');
+const authTitle = document.querySelector('#auth-title');
+const loginForm = document.querySelector('#login-form');
+const registerForm = document.querySelector('#register-form');
+const appNavigation = document.querySelector('#app-navigation');
+const adminNavigation = document.querySelector('#admin-navigation');
+const accountBar = document.querySelector('#account-bar');
+const accountName = document.querySelector('#account-name');
+const logoutButton = document.querySelector('#logout-button');
+const bookingView = document.querySelector('#booking-view');
 const bookingForm = document.querySelector('#booking-form');
 const bookingMessage = document.querySelector('#booking-message');
+const bookingUserDetails = document.querySelector('#booking-user-details');
 const specialtySelect = document.querySelector('#specialty');
 const doctorSelect = document.querySelector('#doctor');
 const dateInput = document.querySelector('#appointment-date');
 const slotsContainer = document.querySelector('#time-slots');
 const slotsHint = document.querySelector('#slots-hint');
 const submitBooking = document.querySelector('#submit-booking');
-const lookupForm = document.querySelector('#lookup-form');
-const lookupCpf = document.querySelector('#lookup-cpf');
-const lookupMessage = document.querySelector('#lookup-message');
+const appointmentsView = document.querySelector('#appointments-view');
+const appointmentsMessage = document.querySelector('#lookup-message');
 const appointmentList = document.querySelector('#appointment-list');
+const adminView = document.querySelector('#admin-view');
+const adminMessage = document.querySelector('#admin-message');
+const adminAppointmentList = document.querySelector('#admin-appointment-list');
 const timeSlots = ['09:00', '10:00', '11:00', '12:00', '14:00', '15:00', '16:00', '17:00'];
+
+let csrfToken = '';
+let currentUser = null;
 let selectedTime = '';
-let lastLookupCpf = '';
+let specialtiesLoaded = false;
 
 function normalizeCpf(value) {
   return value.replace(/\D/g, '');
@@ -30,18 +47,83 @@ function clearMessage(element) {
 }
 
 async function apiRequest(url, options = {}) {
+  const method = (options.method || 'GET').toUpperCase();
+  const headers = { ...options.headers };
+  if (options.body) headers['Content-Type'] = 'application/json';
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+    headers['X-CSRF-Token'] = csrfToken;
+  }
+
   const response = await fetch(url, {
     ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
+    method,
+    headers,
+    credentials: 'same-origin',
   });
+  if (response.status === 204) return null;
+
   const data = await response.json();
   if (!response.ok) {
-    throw new Error(data.error || 'Não foi possível concluir a solicitação.');
+    const error = new Error(data.error || 'Não foi possível concluir a solicitação.');
+    error.status = response.status;
+    throw error;
   }
   return data;
+}
+
+async function refreshCsrfToken() {
+  const result = await apiRequest('/api/auth/csrf');
+  csrfToken = result.csrfToken;
+}
+
+function setAuthMode(mode) {
+  const isLogin = mode === 'login';
+  authTitle.textContent = isLogin ? 'Entre na sua conta' : 'Crie sua conta de paciente';
+  loginForm.hidden = !isLogin;
+  registerForm.hidden = isLogin;
+  clearMessage(authMessage);
+  document.querySelectorAll('[data-auth-mode]').forEach((button) => {
+    button.classList.toggle('active', button.dataset.authMode === mode);
+  });
+}
+
+function setCurrentUser(user) {
+  currentUser = user;
+  const isAuthenticated = Boolean(user);
+  authView.hidden = isAuthenticated;
+  appNavigation.hidden = !isAuthenticated;
+  accountBar.hidden = !isAuthenticated;
+  bookingView.hidden = !isAuthenticated;
+  appointmentsView.hidden = true;
+  adminView.hidden = true;
+  if (!user) return;
+
+  accountName.textContent = `${user.fullName} · ${user.role === 'admin' ? 'Administrador' : 'Paciente'}`;
+  adminNavigation.hidden = user.role !== 'admin';
+  bookingUserDetails.textContent = `Agendando como ${user.fullName} (${user.cpf}).`;
+  selectedTime = '';
+  updateSubmitState();
+}
+
+function updateSubmitState() {
+  submitBooking.disabled = !currentUser ||
+    !bookingForm.checkValidity() ||
+    !specialtySelect.value ||
+    !doctorSelect.value ||
+    !dateInput.value ||
+    !selectedTime ||
+    submitBooking.dataset.hasSlots !== 'true';
+}
+
+function setView(viewName) {
+  bookingView.hidden = viewName !== 'booking';
+  appointmentsView.hidden = viewName !== 'appointments';
+  adminView.hidden = viewName !== 'admin';
+  document.querySelectorAll('[data-view]').forEach((button) => {
+    button.classList.toggle('active', button.dataset.view === viewName);
+  });
+  if (viewName === 'appointments') loadMyAppointments();
+  if (viewName === 'admin') loadAdminAppointments();
 }
 
 function renderSlots(availableSlots) {
@@ -66,16 +148,8 @@ function renderSlots(availableSlots) {
     : 'Não há horários disponíveis nesta data.';
 }
 
-function updateSubmitState() {
-  submitBooking.disabled = !bookingForm.checkValidity() ||
-    !specialtySelect.value ||
-    !doctorSelect.value ||
-    !dateInput.value ||
-    !selectedTime ||
-    submitBooking.dataset.hasSlots !== 'true';
-}
-
 async function loadSpecialties() {
+  if (specialtiesLoaded) return;
   const specialties = await apiRequest('/api/specialties');
   for (const specialty of specialties) {
     const option = document.createElement('option');
@@ -83,6 +157,7 @@ async function loadSpecialties() {
     option.textContent = specialty.name;
     specialtySelect.append(option);
   }
+  specialtiesLoaded = true;
 }
 
 async function loadDoctors() {
@@ -132,7 +207,7 @@ async function loadAvailableTimes() {
       doctorId: doctorSelect.value,
       date: dateInput.value,
     });
-    const availableSlots = await apiRequest(`/api/appointments/availability?${query}`);
+    const availableSlots = await apiRequest(`/api/availability?${query}`);
     renderSlots(availableSlots);
   } catch (error) {
     slotsHint.textContent = error.message;
@@ -148,10 +223,11 @@ function appendText(parent, tagName, text, className) {
   return element;
 }
 
-function renderAppointments(appointments) {
-  appointmentList.replaceChildren();
+function renderAppointments(appointments, isAdmin = false) {
+  const container = isAdmin ? adminAppointmentList : appointmentList;
+  container.replaceChildren();
   if (appointments.length === 0) {
-    appendText(appointmentList, 'p', 'Nenhum agendamento encontrado para este CPF.', 'muted');
+    appendText(container, 'p', 'Nenhum agendamento encontrado.', 'muted');
     return;
   }
 
@@ -159,7 +235,11 @@ function renderAppointments(appointments) {
     const card = document.createElement('article');
     card.className = 'appointment-card';
     const details = document.createElement('div');
-    appendText(details, 'h3', appointment.specialtyName);
+    if (isAdmin) {
+      appendText(details, 'h3', appointment.patientName);
+      appendText(details, 'p', `CPF ${appointment.patientCpf} · ${appointment.patientPhone}`);
+    }
+    appendText(details, isAdmin ? 'p' : 'h3', appointment.specialtyName);
     appendText(details, 'p', `Com ${appointment.doctorName}`);
     const formattedDate = new Date(`${appointment.date}T00:00:00`).toLocaleDateString('pt-BR');
     appendText(details, 'p', `${formattedDate} às ${appointment.time}`);
@@ -176,31 +256,55 @@ function renderAppointments(appointments) {
       cancelButton.type = 'button';
       cancelButton.className = 'cancel-button';
       cancelButton.textContent = 'Cancelar';
-      cancelButton.addEventListener('click', () => cancelAppointment(appointment.id));
+      cancelButton.addEventListener('click', () => cancelAppointment(appointment.id, isAdmin));
       card.append(cancelButton);
     }
-    appointmentList.append(card);
+    container.append(card);
   }
 }
 
-async function searchAppointments(cpf) {
-  lastLookupCpf = normalizeCpf(cpf);
-  const query = new URLSearchParams({ cpf: lastLookupCpf });
-  const appointments = await apiRequest(`/api/appointments?${query}`);
-  renderAppointments(appointments);
+async function loadMyAppointments() {
+  clearMessage(appointmentsMessage);
+  try {
+    const appointments = await apiRequest('/api/appointments/mine');
+    renderAppointments(appointments);
+  } catch (error) {
+    showMessage(appointmentsMessage, error.message, 'error');
+  }
 }
 
-async function cancelAppointment(appointmentId) {
+async function loadAdminAppointments() {
+  clearMessage(adminMessage);
+  try {
+    const appointments = await apiRequest('/api/appointments/admin');
+    renderAppointments(appointments, true);
+  } catch (error) {
+    showMessage(adminMessage, error.message, 'error');
+  }
+}
+
+async function cancelAppointment(appointmentId, isAdmin) {
   if (!window.confirm('Deseja cancelar este agendamento?')) return;
   try {
     await apiRequest(`/api/appointments/${appointmentId}/cancel`, {
       method: 'PATCH',
-      body: JSON.stringify({ patientCpf: lastLookupCpf }),
     });
-    showMessage(lookupMessage, 'Agendamento cancelado.', 'success');
-    await searchAppointments(lastLookupCpf);
+    if (isAdmin) await loadAdminAppointments();
+    else await loadMyAppointments();
   } catch (error) {
-    showMessage(lookupMessage, error.message, 'error');
+    showMessage(isAdmin ? adminMessage : appointmentsMessage, error.message, 'error');
+  }
+}
+
+async function enterAccount(user) {
+  await refreshCsrfToken();
+  setCurrentUser(user);
+  clearMessage(authMessage);
+  setView('booking');
+  try {
+    await loadSpecialties();
+  } catch (error) {
+    showMessage(bookingMessage, `Não foi possível carregar especialidades: ${error.message}`, 'error');
   }
 }
 
@@ -216,25 +320,18 @@ bookingForm.addEventListener('input', updateSubmitState);
 bookingForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   clearMessage(bookingMessage);
-
-  const formData = new FormData(bookingForm);
-  const data = {
-    patientName: formData.get('patientName'),
-    patientCpf: formData.get('patientCpf'),
-    patientPhone: formData.get('patientPhone'),
-    doctorId: doctorSelect.value,
-    date: dateInput.value,
-    time: selectedTime,
-  };
   submitBooking.disabled = true;
   submitBooking.textContent = 'Confirmando...';
   try {
     await apiRequest('/api/appointments', {
       method: 'POST',
-      body: JSON.stringify(data),
+      body: JSON.stringify({
+        doctorId: doctorSelect.value,
+        date: dateInput.value,
+        time: selectedTime,
+      }),
     });
-    showMessage(bookingMessage, 'Consulta agendada. Você já pode consultar seus agendamentos pela aba acima.', 'success');
-    bookingForm.reset();
+    showMessage(bookingMessage, 'Consulta agendada com sucesso.', 'success');
     specialtySelect.value = '';
     doctorSelect.replaceChildren(new Option('Selecione primeiro uma especialidade', ''));
     doctorSelect.disabled = true;
@@ -243,44 +340,93 @@ bookingForm.addEventListener('submit', async (event) => {
     selectedTime = '';
     submitBooking.dataset.hasSlots = 'false';
     renderSlots([]);
-    await loadAvailableTimes();
   } catch (error) {
     showMessage(bookingMessage, error.message, 'error');
-    if (error.message.includes('horario') || error.message.includes('horário')) {
-      await loadAvailableTimes();
-    }
+    if (error.status === 409) await loadAvailableTimes();
+    if (error.status === 401) setCurrentUser(null);
   } finally {
     submitBooking.textContent = 'Confirmar agendamento';
     updateSubmitState();
   }
 });
 
-lookupForm.addEventListener('submit', async (event) => {
+loginForm.addEventListener('submit', async (event) => {
   event.preventDefault();
-  clearMessage(lookupMessage);
+  clearMessage(authMessage);
+  const formData = new FormData(loginForm);
   try {
-    await searchAppointments(lookupCpf.value);
+    const result = await apiRequest('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({
+        patientCpf: normalizeCpf(formData.get('patientCpf')),
+        password: formData.get('password'),
+      }),
+    });
+    await enterAccount(result.user);
+    loginForm.reset();
   } catch (error) {
-    showMessage(lookupMessage, error.message, 'error');
+    showMessage(authMessage, error.message, 'error');
   }
 });
 
-document.querySelectorAll('[data-view]').forEach((button) => {
-  button.addEventListener('click', () => {
-    const showBooking = button.dataset.view === 'booking';
-    document.querySelector('#booking-view').hidden = !showBooking;
-    document.querySelector('#appointments-view').hidden = showBooking;
-    document.querySelectorAll('[data-view]').forEach((navButton) => {
-      navButton.classList.toggle('active', navButton === button);
+registerForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  clearMessage(authMessage);
+  const formData = new FormData(registerForm);
+  try {
+    const result = await apiRequest('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        fullName: formData.get('fullName'),
+        patientCpf: normalizeCpf(formData.get('patientCpf')),
+        phone: formData.get('phone'),
+        password: formData.get('password'),
+      }),
     });
-  });
+    await enterAccount(result.user);
+    registerForm.reset();
+  } catch (error) {
+    showMessage(authMessage, error.message, 'error');
+  }
 });
+
+logoutButton.addEventListener('click', async () => {
+  try {
+    await apiRequest('/api/auth/logout', { method: 'POST' });
+    await refreshCsrfToken();
+    setCurrentUser(null);
+    setAuthMode('login');
+  } catch (error) {
+    showMessage(authMessage, error.message, 'error');
+  }
+});
+
+document.querySelectorAll('[data-auth-mode]').forEach((button) => {
+  button.addEventListener('click', () => setAuthMode(button.dataset.authMode));
+});
+
+document.querySelectorAll('[data-view]').forEach((button) => {
+  button.addEventListener('click', () => setView(button.dataset.view));
+});
+
+document.querySelector('#refresh-admin').addEventListener('click', loadAdminAppointments);
 
 dateInput.min = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
   .toISOString()
   .slice(0, 10);
 
-loadSpecialties().catch((error) => {
-  showMessage(bookingMessage, `Não foi possível carregar especialidades: ${error.message}`, 'error');
-});
-updateSubmitState();
+async function initialize() {
+  try {
+    await refreshCsrfToken();
+    const result = await apiRequest('/api/auth/me');
+    await enterAccount(result.user);
+  } catch (error) {
+    setCurrentUser(null);
+    if (error.status !== 401) {
+      showMessage(authMessage, error.message, 'error');
+    }
+  }
+  updateSubmitState();
+}
+
+initialize();

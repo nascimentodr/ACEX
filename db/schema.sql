@@ -1,3 +1,14 @@
+CREATE TABLE IF NOT EXISTS users (
+    id SERIAL PRIMARY KEY,
+    full_name VARCHAR(150) NOT NULL,
+    cpf VARCHAR(11) NOT NULL UNIQUE CHECK (cpf ~ '^[0-9]{11}$'),
+    phone VARCHAR(30) NOT NULL,
+    password_hash TEXT,
+    role VARCHAR(20) NOT NULL DEFAULT 'patient'
+        CHECK (role IN ('patient', 'admin')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS specialties (
     id SERIAL PRIMARY KEY,
     name VARCHAR(100) NOT NULL UNIQUE
@@ -12,6 +23,7 @@ CREATE TABLE IF NOT EXISTS doctors (
 
 CREATE TABLE IF NOT EXISTS appointments (
     id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id),
     doctor_id INTEGER NOT NULL REFERENCES doctors(id),
     patient_name VARCHAR(150) NOT NULL,
     patient_cpf VARCHAR(11) NOT NULL CHECK (patient_cpf ~ '^[0-9]{11}$'),
@@ -29,6 +41,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS appointments_doctor_slot_active
 
 CREATE INDEX IF NOT EXISTS appointments_patient_cpf
     ON appointments (patient_cpf);
+
+CREATE INDEX IF NOT EXISTS appointments_user_id
+    ON appointments (user_id);
 
 INSERT INTO specialties (name) VALUES
     ('Cardiologia'),
